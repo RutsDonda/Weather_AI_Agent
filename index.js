@@ -1,7 +1,16 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import readlineSync from "readline-sync";
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AIzaSyAYxDu04r66t4l8SCumDPt74l5o_Ky0W00";
+// Load API key from .env file
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+if (!GEMINI_API_KEY) {
+    console.error("❌ GEMINI_API_KEY not found in .env file");
+    process.exit(1);
+}
 
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
@@ -11,31 +20,42 @@ async function getWeatherDetails(city = "") {
     }
 
     try {
-        // Get coordinates for the city
+        // Get latitude & longitude
         const geoRes = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
+            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+                city
+            )}&count=1&language=en&format=json`
         );
+
         const geoData = await geoRes.json();
 
         if (!geoData.results || geoData.results.length === 0) {
             return `City "${city}" not found.`;
         }
 
-        const { latitude, longitude, name, country } = geoData.results[0];
+        const { latitude, longitude, name, country } =
+            geoData.results[0];
 
-        // Get weather data
+        // Get weather
         const weatherRes = await fetch(
             `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&temperature_unit=celsius&timezone=auto`
         );
+
         const weatherData = await weatherRes.json();
 
         if (!weatherData.current) {
             return `Could not fetch weather for ${city}.`;
         }
 
-        const { temperature_2m, relative_humidity_2m, wind_speed_10m, weather_code } = weatherData.current;
+        const {
+            temperature_2m,
+            relative_humidity_2m,
+            wind_speed_10m,
+            weather_code,
+        } = weatherData.current;
 
-        const weatherDescription = getWeatherDescription(weather_code);
+        const weatherDescription =
+            getWeatherDescription(weather_code);
 
         return `${name}, ${country}: ${temperature_2m}°C, ${weatherDescription}, Humidity: ${relative_humidity_2m}%, Wind: ${wind_speed_10m} km/h`;
     } catch (error) {
@@ -105,7 +125,11 @@ Return ONLY valid JSON.
 `;
 
 function cleanJson(text) {
-    return text.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "");
+    return text
+        .trim()
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```$/i, "");
 }
 
 async function askGemini(messages) {
@@ -127,7 +151,9 @@ function parseResponse(text) {
 
 async function main() {
     while (true) {
-        const userInput = readlineSync.question("\nYou: ").trim();
+        const userInput = readlineSync
+            .question("\nYou: ")
+            .trim();
 
         if (!userInput) continue;
         if (userInput.toLowerCase() === "exit") break;
@@ -188,16 +214,14 @@ async function main() {
                     }),
                 });
 
-                steps += 1;
-                continue;
+                steps++;
             }
-
-            console.log("❌ Unknown response type");
-            break;
         }
 
         if (steps >= 3) {
-            console.log("⚠️ Maximum steps reached. Please try again.");
+            console.log(
+                "⚠️ Maximum steps reached. Please try again."
+            );
         }
     }
 }
